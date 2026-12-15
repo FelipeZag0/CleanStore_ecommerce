@@ -25,7 +25,7 @@ services:
 
       # POSTGRES_PASSWORD: Define a senha para o usuário.
       # Use a mesma senha que você configurou no seu arquivo .env ou application.properties.
-      POSTGRES_PASSWORD: sua_senha
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no ambiente ou no arquivo .env}
 
     # 'ports' mapeia as portas entre a sua máquina (host) e o contêiner.
     # "5432:5432" significa que a porta 5432 da sua máquina será redirecionada

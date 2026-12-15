@@ -73,7 +73,27 @@ class PedidoServiceImplTest {
     }
 
     @Test
-    void deveLancarExceptionAoTentarAtualizarStatusDePedidoJaEnviado() {
+    void deveLancarExceptionAoTentarAtualizarStatusDePedidoJaEntregue() {
+        // Arrange (Preparação)
+        Long pedidoId = 1L;
+        Pedido pedidoEntregue = new Pedido();
+        pedidoEntregue.setId(pedidoId);
+        pedidoEntregue.setStatus(StatusPedido.ENTREGUE);
+
+        AtualizacaoStatusDTO atualizacaoStatusDTO = new AtualizacaoStatusDTO();
+        atualizacaoStatusDTO.setNovoStatus(StatusPedido.ENVIADO);
+
+        when(pedidoRepository.findById(pedidoId)).thenReturn(Optional.of(pedidoEntregue));
+
+        // Act & Assert (Ação & Verificação): pedido entregue não muda mais de status
+        assertThrows(IllegalArgumentException.class, () -> {
+            pedidoService.atualizarStatusPedido(pedidoId, atualizacaoStatusDTO);
+        });
+        verify(pedidoRepository, never()).save(any(Pedido.class));
+    }
+
+    @Test
+    void deveAtualizarStatusDePedidoEnviadoParaEntregue() {
         // Arrange (Preparação)
         Long pedidoId = 1L;
         Pedido pedidoEnviado = new Pedido();
@@ -84,13 +104,12 @@ class PedidoServiceImplTest {
         atualizacaoStatusDTO.setNovoStatus(StatusPedido.ENTREGUE);
 
         when(pedidoRepository.findById(pedidoId)).thenReturn(Optional.of(pedidoEnviado));
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        // Simular a transição para um estado inválido a partir do ENVIADO
-        atualizacaoStatusDTO.setNovoStatus(StatusPedido.ENTREGUE);
+        // Act (Ação)
+        PedidoResponseDTO resposta = pedidoService.atualizarStatusPedido(pedidoId, atualizacaoStatusDTO);
 
-        // Act & Assert (Ação & Verificação)
-        assertThrows(IllegalArgumentException.class, () -> {
-            pedidoService.atualizarStatusPedido(pedidoId, atualizacaoStatusDTO);
-        });
+        // Assert (Verificação)
+        assertEquals("ENTREGUE", resposta.getStatus());
     }
 }

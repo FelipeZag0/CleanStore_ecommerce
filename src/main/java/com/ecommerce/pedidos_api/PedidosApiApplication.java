@@ -9,7 +9,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @OpenAPIDefinition(info = @Info(
         title = "Pedidos API",
         version = "1.0",
-        description = "API de pedidos em Spring Boot" // [cite: 92]
+        description = "API de pedidos em Spring Boot"
 ))
 public class PedidosApiApplication {
 
