@@ -86,7 +86,8 @@ cd CleanStore_ecommerce
 ```
 
 ```bash
-docker-compose up -d  # Inicia PostgreSQL
+export DB_PASSWORD=uma-senha-local   # usada pelo Postgres e pela API
+docker-compose up -d               # Inicia PostgreSQL
 ```
 
 ```bash

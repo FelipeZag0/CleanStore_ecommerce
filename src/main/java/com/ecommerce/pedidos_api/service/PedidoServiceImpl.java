@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -26,50 +27,36 @@ public class PedidoServiceImpl implements PedidoService {
     @Override
     @Transactional
     public PedidoResponseDTO criarPedido(PedidoRequestDTO requestDTO) {
-        // 1. Mapear o DTO para a entidade Pedido
         Pedido novoPedido = new Pedido();
         novoPedido.setClienteId(requestDTO.getClienteId());
         novoPedido.setEnderecoEntrega(requestDTO.getEnderecoEntrega());
         novoPedido.setDataPedido(LocalDateTime.now());
-
-        // 2. Definir o status inicial como "AGUARDANDO_PAGAMENTO" [cite: 52]
         novoPedido.setStatus(StatusPedido.AGUARDANDO_PAGAMENTO);
 
-        // 3. Mapear os itens, calcular o valor total e associar ao pedido
-        BigDecimal valorTotalCalculado = new BigDecimal("0.0");
+        List<ItemPedido> itens = requestDTO.getItens() == null
+                ? new ArrayList<>()
+                : requestDTO.getItens().stream()
+                        .map(itemDTO -> {
+                            ItemPedido item = new ItemPedido();
+                            item.setProdutoId(itemDTO.getProdutoId());
+                            item.setDescricaoProduto(itemDTO.getDescricaoProduto());
+                            item.setQuantidade(itemDTO.getQuantidade());
+                            item.setPrecoUnitario(itemDTO.getPrecoUnitario());
+                            item.setPedido(novoPedido);
+                            return item;
+                        })
+                        .collect(Collectors.toList());
 
-        if (requestDTO.getItens() != null && !requestDTO.getItens().isEmpty()) {
-            novoPedido.setItens(requestDTO.getItens().stream().map(itemDTO -> {
-                ItemPedido itemPedido = new ItemPedido();
-                itemPedido.setProdutoId(itemDTO.getProdutoId());
-                itemPedido.setDescricaoProduto(itemDTO.getDescricaoProduto());
-                itemPedido.setQuantidade(itemDTO.getQuantidade());
-                itemPedido.setPrecoUnitario(itemDTO.getPrecoUnitario());
+        novoPedido.setItens(itens);
+        novoPedido.setValorTotal(calcularValorTotal(itens));
 
-                // Associar o item ao pedido (essencial para o relacionamento)
-                itemPedido.setPedido(novoPedido);
+        return mapToPedidoResponseDTO(pedidoRepository.save(novoPedido));
+    }
 
-                // Acumular o valor total [cite: 52]
-                BigDecimal subtotalItem = itemDTO.getPrecoUnitario().multiply(BigDecimal.valueOf(itemDTO.getQuantidade()));
-                // Usamos uma variável externa ao lambda para somar
-                // (Note: há formas mais funcionais, mas esta é clara)
-                return itemPedido;
-            }).collect(Collectors.toList()));
-
-            // Recalcula o valor total a partir da lista de itens já associada
-            for(ItemPedido item : novoPedido.getItens()){
-                BigDecimal subtotal = item.getPrecoUnitario().multiply(new BigDecimal(item.getQuantidade()));
-                valorTotalCalculado = valorTotalCalculado.add(subtotal);
-            }
-        }
-
-        novoPedido.setValorTotal(valorTotalCalculado);
-
-        // 4. Salvar o pedido e seus itens no banco de dados [cite: 19]
-        Pedido pedidoSalvo = pedidoRepository.save(novoPedido);
-
-        // 5. Mapear a entidade salva para o DTO de resposta
-        return mapToPedidoResponseDTO(pedidoSalvo);
+    private BigDecimal calcularValorTotal(List<ItemPedido> itens) {
+        return itens.stream()
+                .map(item -> item.getPrecoUnitario().multiply(BigDecimal.valueOf(item.getQuantidade())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     @Override
